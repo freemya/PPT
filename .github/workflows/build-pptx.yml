@@ -1,15 +1,13 @@
-name: Build GamePPT
+name: Build PowerPoints
 on:
   push:
     branches: [main]
     paths:
-      - 'GamePPT.md'
+      - '*.md'
       - '.github/workflows/build-pptx.yml'
   workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,16 +20,22 @@ jobs:
           node-version: 20
       - name: Install Marp CLI
         run: npm install --global @marp-team/marp-cli
-      - name: Build PowerPoint
-        run: marp GamePPT.md --pptx --allow-local-files -o GamePPT.pptx
-      - name: Commit generated PowerPoint
+      - name: Build PowerPoints
         run: |
-          if git diff --quiet -- GamePPT.pptx; then
-            echo "PowerPoint is already up to date."
+          for file in *.md; do
+            [ -f "$file" ] || continue
+            case "$file" in README.md) continue ;; esac
+            output="${file%.md}.pptx"
+            marp "$file" --pptx --allow-local-files -o "$output"
+          done
+      - name: Commit generated PowerPoints
+        run: |
+          if [ -z "$(git status --porcelain -- '*.pptx')" ]; then
+            echo "No PowerPoint changes."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add GamePPT.pptx
-          git commit -m "Build GamePPT PowerPoint"
+          git add -- '*.pptx'
+          git commit -m "Build PowerPoint decks"
           git push
